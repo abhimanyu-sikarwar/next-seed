@@ -1,0 +1,90 @@
+version: '3.8'
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:7.0
+    container_name: ghoose-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+      MONGO_INITDB_DATABASE: ghoose
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
+    networks:
+      - ghoose-network
+
+  # API Service
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+    container_name: ghoose-api
+    restart: unless-stopped
+    ports:
+      - '3001:3001'
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      MONGODB_URI: mongodb://admin:password@mongodb:27017
+      MONGODB_NAME: ghoose
+      JWT_SECRET: ${JWT_SECRET:-your-secret-key}
+      API_URL: http://localhost:3001
+      WEB_URL: http://localhost:3000
+    depends_on:
+      - mongodb
+    volumes:
+      - ./apps/api/src:/app/apps/api/src
+      - ./apps/api/uploads:/app/apps/api/uploads
+      - ./logs:/app/logs
+    networks:
+      - ghoose-network
+
+  # Web Service
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: web
+    container_name: ghoose-web
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+      NEXT_PUBLIC_APP_NAME: GHOOSE
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+    depends_on:
+      - api
+    volumes:
+      - ./apps/web/app:/app/apps/web/app
+      - ./apps/web/public:/app/apps/web/public
+    networks:
+      - ghoose-network
+
+  # Redis (for caching - optional)
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: ghoose-redis
+  #   restart: unless-stopped
+  #   ports:
+  #     - '6379:6379'
+  #   volumes:
+  #     - redis_data:/data
+  #   networks:
+  #     - ghoose-network
+
+networks:
+  ghoose-network:
+    driver: bridge
+
+volumes:
+  mongodb_data:
+  mongodb_config:
+  # redis_data:
